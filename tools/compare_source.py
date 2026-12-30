@@ -57,7 +57,7 @@ _unit("volume", "1", "ml", "milliliter", "milliliters", "millilitre", "millilitr
 _unit("volume", "1000", "l", "liter", "liters", "litre", "litres")
 _unit("volume", "4.929", "tsp", "tsps", "teaspoon", "teaspoons")
 _unit("volume", "14.787", "tbsp", "tbsps", "tablespoon", "tablespoons")
-_unit("volume", "29.574", "fl oz", "fluid ounce", "fluid ounces")
+_unit("volume", "29.574", "fl oz", "fl_oz", "fluid ounce", "fluid ounces")
 _unit("volume", "236.59", "cup", "cups")
 _unit("volume", "473.18", "pint", "pints")
 _unit("volume", "946.35", "quart", "quarts", "qt")
@@ -75,6 +75,7 @@ _AMOUNT = re.compile(
     rf"[\s-]*(?:more\s+)?(?P<unit>{_NAMES})?(?![\w/])",
     re.IGNORECASE,
 )
+_LONG = re.compile(r"\b(\d+) (?:hours?|hr)(?:,? and|,)? (\d+) min(?:ute)?s?\b", re.IGNORECASE)
 _CHANGED = re.compile(r"^\s*--\s*changed:(?P<what>.*)$", re.IGNORECASE | re.MULTILINE)
 _COMMENT = re.compile(r"--.*$|\[-.*?-\]", re.MULTILINE)
 _WORD = re.compile(r"[a-z]+(?:'[a-z]+)?|\d+")
@@ -91,11 +92,21 @@ class Amount:
     size: Fraction
     text: str
 
+    @property
+    def ounces(self) -> Fraction | None:
+        """How many ounces, for an amount written in ounces of either kind."""
+        if not re.search(r"\b(?:fl[ _])?(?:oz|ounces?)$", self.text, re.IGNORECASE):
+            return None
+        return self.size / _UNITS["oz" if self.dimension == "mass" else "fl oz"][1]
+
     def same(self, other: Amount) -> bool:
+        mine, its = self.size, other.size
+        if {self.dimension, other.dimension} == {"mass", "volume"} and self.ounces == other.ounces:
+            return self.ounces is not None  # a cocktail's "2 oz" is written 2 fl_oz here
         if self.dimension != other.dimension:
             return False
-        high = max(self.size, other.size)
-        return high == 0 or abs(self.size - other.size) / high <= TOLERANCE
+        high = max(mine, its)
+        return high == 0 or abs(mine - its) / high <= TOLERANCE
 
 
 @dataclass
@@ -109,6 +120,7 @@ class Text:
     # An ingredient added in two goes: "4 tbsp" and "2 tbsp" are the source's 6.
     totals: list[Amount] = field(default_factory=list)
     parts: dict[str, list[Amount]] = field(default_factory=dict)
+    loose: list[Amount] = field(default_factory=list)  # said in passing: "save 1 cup of water"
 
     def all(self) -> list[Amount]:
         return [a for group in (*self.ingredients, *self.steps) for a in group]
@@ -120,8 +132,9 @@ def _number(text: str) -> Fraction:
 
 def _plain(text: str) -> str:
     for sign, written in _VULGAR.items():
-        text = re.sub(rf"(\d)?\s*{sign}", lambda m, w=written: f"{m[1]} {w}" if m[1] else w, text)
-    return text.replace("⁄", "/").replace("’", "'").replace("˚", "°")
+        text = re.sub(rf"(?<=\d)\s*{sign}", f" {written}", text).replace(sign, written)
+    text = text.replace("⁄", "/").replace("’", "'").replace("˚", "°").replace("\xad", "")
+    return _LONG.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} minutes", text)
 
 
 def amounts(text: str) -> list[Amount]:
@@ -172,14 +185,17 @@ def read_cook(text: str, name: str = "") -> Text:
     timed = TIMER.sub(lambda m: m["body"].replace("%", " "), body)
     steps = _measured(COOKWARE.sub(_token, INGREDIENT.sub(_token, timed)))
     words = _words(COOKWARE.sub(_token, INGREDIENT.sub(_token, TIMER.sub("", body))))
-    return Text(words, ingredients, steps, totals, parts)
+    return Text(words, ingredients, steps, totals, parts, amounts(TIMER.sub("", body)))
 
 
 def read_plain(text: str) -> Text:
     """A page's text. Under an "Ingredients" heading each line is one ingredient; without
     one, only the times and temperatures can be told apart."""
     listed, rest, inside = [], [], False
-    for line in text.splitlines():
+    lines = text.splitlines()
+    # Above the ingredients are the page's own title, yield and total time.
+    start = next((i for i, line in enumerate(lines) if _INGREDIENTS.match(line)), 0)
+    for line in lines[start:]:
         if _INGREDIENTS.match(line):
             inside = True
         elif _METHOD.match(line):
@@ -230,7 +246,7 @@ def compare(recipe_text: str, source_text: str, *, source_is_cook: bool) -> list
     said = amounts(" ; ".join(m["what"] for m in _CHANGED.finditer(recipe_text)))
     # A page may give an amount anywhere, so the recipe's are looked for in all of it.
     theirs = source.all() + (amounts(source_text) if not source_is_cook else []) + said
-    ours = recipe.all() + recipe.totals + said
+    ours = recipe.all() + recipe.totals + recipe.loose + said
 
     def known(amount: Amount, among: list[Amount]) -> bool:
         return any(amount.same(other) for other in among)

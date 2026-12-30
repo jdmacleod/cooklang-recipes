@@ -108,7 +108,7 @@ def marked_text(page: str, url: str) -> str | None:
     lines, end = [], 0
     for m in found:
         line = _clean(m[2])
-        if line in lines:  # the page prints its list a second time
+        if lines and line == lines[0]:  # the page prints its list a second time
             break
         if line:
             lines.append(line)

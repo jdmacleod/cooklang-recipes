@@ -75,6 +75,13 @@ class CompareSource(unittest.TestCase):
         clipped += "@salt{1/2%tsp}, @sugar{200%g}. Bake ~{40%minutes} to 45 minutes.\n"
         self.assertEqual(compare(RECIPE, clipped, source_is_cook=True), [])
 
+    def test_the_lines_above_the_ingredients_are_not_the_recipe(self):
+        self.assertEqual(check(source=SOURCE.replace("loaf\n", "loaf\nTime: 3 hours\n", 1)), [])
+
+    def test_water_set_aside_in_passing_is_not_missing(self):
+        source = SOURCE.replace("200 g sugar", "200 g sugar\n1 cup hot water, reserved")
+        self.assertEqual(check(RECIPE + "\nKeep 1 cup of the water.\n", source), [])
+
     def test_a_source_with_no_ingredient_list_says_so(self):
         self.assertIn("no ingredient list", " ".join(check(source="Bake it for 40 minutes.")))
 
@@ -88,6 +95,12 @@ class CompareSource(unittest.TestCase):
         self.assertEqual(amounts("heat to 325 degrees")[0].dimension, "fahrenheit")
         self.assertTrue(amounts("350˚F")[0].same(amounts("350°F")[0]))
         self.assertEqual([a.dimension for a in amounts("one 24- to 25-oz. jar")], ["mass"] * 2)
+        self.assertEqual(amounts("about ½ cup")[0].text, "1/2 cup")
+        self.assertTrue(amounts("1 hour 20 minutes")[0].same(amounts("80 minutes")[0]))
+        self.assertEqual(amounts("about 6 \xadminutes")[0].dimension, "time")
+        self.assertTrue(amounts("2.5 fl_oz")[0].same(amounts("2½ oz")[0]))
+        self.assertFalse(amounts("2 fl_oz")[0].same(amounts("2½ oz")[0]))
+        self.assertFalse(amounts("8 fl_oz")[0].same(amounts("227 g")[0]))
         self.assertEqual([a.dimension for a in amounts("5 to 10 more minutes")], ["time"] * 2)
 
     def test_an_ingredient_added_in_two_goes_is_added_up(self):
