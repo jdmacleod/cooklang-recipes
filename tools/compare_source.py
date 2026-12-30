@@ -65,14 +65,14 @@ _unit("time", "1", "second", "seconds", "sec", "secs")
 _unit("time", "60", "minute", "minutes", "min", "mins")
 _unit("time", "3600", "hour", "hours", "hr", "hrs")
 _unit("time", "86400", "day", "days")
-_unit("fahrenheit", "1", "°f", "degrees f", "degrees fahrenheit", "f")
+_unit("fahrenheit", "1", "°f", "degrees f", "degrees fahrenheit", "f", "degrees")
 _unit("celsius", "1", "°c", "degrees c", "degrees celsius", "c")
 
 _NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
 _NAMES = "|".join(sorted(map(re.escape, _UNITS), key=len, reverse=True))
 _AMOUNT = re.compile(
-    rf"(?<![\w/.])(?P<low>{_NUMBER})(?:\s*(?:-|–|to|or)\s*(?P<high>{_NUMBER}))?"
-    rf"[\s-]*(?P<unit>{_NAMES})?(?![\w/])",
+    rf"(?<![\w/.])(?P<low>{_NUMBER})(?:-?\s*(?:-|–|to|or)\s*(?P<high>{_NUMBER}))?"
+    rf"[\s-]*(?:more\s+)?(?P<unit>{_NAMES})?(?![\w/])",
     re.IGNORECASE,
 )
 _CHANGED = re.compile(r"^\s*--\s*changed:(?P<what>.*)$", re.IGNORECASE | re.MULTILINE)
@@ -106,6 +106,9 @@ class Text:
     words: list[str]
     ingredients: list[list[Amount]] = field(default_factory=list)
     steps: list[list[Amount]] = field(default_factory=list)
+    # An ingredient added in two goes: "4 tbsp" and "2 tbsp" are the source's 6.
+    totals: list[Amount] = field(default_factory=list)
+    parts: dict[str, list[Amount]] = field(default_factory=dict)
 
     def all(self) -> list[Amount]:
         return [a for group in (*self.ingredients, *self.steps) for a in group]
@@ -118,7 +121,7 @@ def _number(text: str) -> Fraction:
 def _plain(text: str) -> str:
     for sign, written in _VULGAR.items():
         text = re.sub(rf"(\d)?\s*{sign}", lambda m, w=written: f"{m[1]} {w}" if m[1] else w, text)
-    return text.replace("⁄", "/").replace("’", "'")
+    return text.replace("⁄", "/").replace("’", "'").replace("˚", "°")
 
 
 def amounts(text: str) -> list[Amount]:
@@ -154,15 +157,22 @@ def read_cook(text: str, name: str = "") -> Text:
     _, start, _ = split_front_matter(text, name)
     body = _COMMENT.sub("", "\n".join(text.splitlines()[max(start - 1, 0) :]))
     ingredients = []
+    sums: dict[tuple[str, str], Fraction] = {}
+    parts: dict[str, list[Amount]] = {}
     for m in INGREDIENT.finditer(body):
         body_text = (m.groupdict().get("body") or "").replace("%", " ").replace("|", " ")
         note = re.match(r"\(([^)]*)\)", body[m.end() :])
         if found := amounts(f"{body_text} ; {note[1] if note else ''}"):
             ingredients.append(found)
+        for a in amounts(body_text)[:1]:
+            key = (_token(m).lower(), a.dimension)
+            sums[key] = sums.get(key, Fraction(0)) + a.size
+            parts.setdefault(key[0], []).append(a)
+    totals = [Amount(dimension, size, name) for (name, dimension), size in sums.items()]
     timed = TIMER.sub(lambda m: m["body"].replace("%", " "), body)
     steps = _measured(COOKWARE.sub(_token, INGREDIENT.sub(_token, timed)))
     words = _words(COOKWARE.sub(_token, INGREDIENT.sub(_token, TIMER.sub("", body))))
-    return Text(words, ingredients, steps)
+    return Text(words, ingredients, steps, totals, parts)
 
 
 def read_plain(text: str) -> Text:
@@ -199,6 +209,17 @@ def copied(recipe: list[str], source: list[str]) -> list[str]:
     return out
 
 
+def _part(amount: Amount, recipe: Text, theirs: list[Amount]) -> bool:
+    """Whether this is part of an ingredient whose whole amount the source gives."""
+    return any(
+        amount.dimension == whole.dimension
+        and amount.size < whole.size
+        and amount in recipe.parts.get(whole.text, [])
+        and any(whole.same(other) for other in theirs)
+        for whole in recipe.totals
+    )
+
+
 def compare(recipe_text: str, source_text: str, *, source_is_cook: bool) -> list[str]:
     recipe = read_cook(recipe_text)
     source = read_cook(source_text) if source_is_cook else read_plain(source_text)
@@ -209,7 +230,7 @@ def compare(recipe_text: str, source_text: str, *, source_is_cook: bool) -> list
     said = amounts(" ; ".join(m["what"] for m in _CHANGED.finditer(recipe_text)))
     # A page may give an amount anywhere, so the recipe's are looked for in all of it.
     theirs = source.all() + (amounts(source_text) if not source_is_cook else []) + said
-    ours = recipe.all() + said
+    ours = recipe.all() + recipe.totals + said
 
     def known(amount: Amount, among: list[Amount]) -> bool:
         return any(amount.same(other) for other in among)
@@ -217,7 +238,7 @@ def compare(recipe_text: str, source_text: str, *, source_is_cook: bool) -> list
     for kind, groups in (("ingredient", recipe.ingredients), ("step", recipe.steps)):
         for group in groups:
             for a in group:
-                if not known(a, theirs):
+                if not known(a, theirs) and not (kind == "ingredient" and _part(a, recipe, theirs)):
                     problems.append(f"{kind} amount not in the source: {a.text}")
     for kind, groups in (("ingredient", source.ingredients), ("step", source.steps)):
         for group in groups:

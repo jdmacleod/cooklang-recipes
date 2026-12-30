@@ -84,6 +84,18 @@ class CompareSource(unittest.TestCase):
         self.assertFalse(amounts("1 tsp")[0].same(amounts("1 tbsp")[0]))
         self.assertEqual(len(amounts("40 to 45 minutes")), 2)
 
+    def test_amounts_read_the_ways_pages_write_them(self):
+        self.assertEqual(amounts("heat to 325 degrees")[0].dimension, "fahrenheit")
+        self.assertTrue(amounts("350˚F")[0].same(amounts("350°F")[0]))
+        self.assertEqual([a.dimension for a in amounts("one 24- to 25-oz. jar")], ["mass"] * 2)
+        self.assertEqual([a.dimension for a in amounts("5 to 10 more minutes")], ["time"] * 2)
+
+    def test_an_ingredient_added_in_two_goes_is_added_up(self):
+        split = RECIPE.replace("@sugar{200%g}", "@sugar{150%g}, then @sugar{50%g}")
+        self.assertEqual(check(split), [])
+        short = " ".join(check(split.replace("@sugar{50%g}", "@sugar{40%g}")))
+        self.assertIn("missing from the recipe: 200 g", short)
+
 
 class FindSimilar(unittest.TestCase):
     known = [
