@@ -138,7 +138,7 @@ def _number(text: str) -> Fraction:
 def _plain(text: str) -> str:
     for sign, written in _VULGAR.items():
         text = re.sub(rf"(?<=\d)\s*{sign}", f" {written}", text).replace(sign, written)
-    text = text.replace("⁄", "/").replace("’", "'").replace("˚", "°").replace("\xad", "")
+    text = text.replace("⁄", "/").replace("’", "'").replace("˚", "°").replace("\u030a", "°").replace("\xad", "")
     text = _LATER.sub(r"\1 to \3 \2", text)
     return _LONG.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} minutes", text)
 
