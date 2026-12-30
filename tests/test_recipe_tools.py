@@ -99,6 +99,7 @@ class CompareSource(unittest.TestCase):
         self.assertTrue(amounts("1 hour 20 minutes")[0].same(amounts("80 minutes")[0]))
         self.assertEqual(amounts("about 6 \xadminutes")[0].dimension, "time")
         self.assertTrue(amounts("2.5 fl_oz")[0].same(amounts("2½ oz")[0]))
+        self.assertEqual(amounts("proof at 70-75 \u030aF")[1].dimension, "fahrenheit")
         both = amounts("⅔ cup (4⅔ ounces/132 grams)")
         self.assertEqual([a.text for a in both], ["2/3 cup", "4 2/3 ounces", "132 grams"])
         self.assertEqual([a.dimension for a in amounts("6 hours, or up to 8.")], ["time"] * 2)
