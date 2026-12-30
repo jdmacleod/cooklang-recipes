@@ -4,5 +4,10 @@
       "line_length": 80,
       "code_block_line_length": 100
     }
+  },
+  "extensions": {
+    "front-matter": {
+      "enabled": true
+    }
   }
 }

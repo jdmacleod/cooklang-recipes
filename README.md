@@ -70,7 +70,8 @@ recipes/
   sides/
   soups/          soups, stews and chilis
 private/          gitignored: recipes you keep to yourself
-tools/            the checks
+tools/            the checks, and tests/ for them
+.claude/skills/   how Claude Code adds and edits recipes here
 ```
 
 The folder is the course, then the kind of dish; cuisine, diet, method and
@@ -106,6 +107,41 @@ make check     # everything CI runs
 The repository's own tools need Python 3 and git, nothing else. The Markdown
 linter is the one thing from outside, and pre-commit installs it into its own
 environment rather than yours.
+
+## Adding a recipe
+
+Ask Claude Code in this repository: name a dish, paste a link, or point it at a
+clipped file. The [`add-recipes`](.claude/skills/add-recipes/SKILL.md) skill
+writes the recipe in this repository's own words, checks it and opens a pull
+request.
+
+For a page that needs you signed in, or that refuses automated reading, clip it
+with the [Recipe Clipper](https://github.com/cook-md/recipe-clipper) browser
+extension. It converts the page at cook.md and saves a `.cook` file to your
+Downloads folder. That file is the publisher's wording, so it goes in
+`../cooklang-recipes-inbox/` and is never committed. Don't put it in `private/`:
+Kitchen ERP indexes that folder.
+
+`make compare RECIPE=… SOURCE=…` checks a rewrite against its source. It fails
+on eight or more words in a row from the source, and on any amount, time or
+temperature that differs without a `-- changed:` line saying so.
+
+## Editing
+
+Ask Claude Code for a change in plain words, or edit in a browser or on a phone
+with [CookCLI](https://github.com/cooklang/cookcli)'s own server:
+
+```bash
+make editor-user NAME=you   # once: asks for a password
+make editor-up              # then open port 9080 on this computer's address
+```
+
+Anyone on your network can read the recipes, and only people you add can change
+them. It uses plain HTTP, so keep it on a network you trust.
+
+An edit is written straight to the file, and Kitchen ERP picks it up at its next
+scan. It isn't committed: ask Claude Code to "save my recipe edits" when you are
+done.
 
 ## Using it with Kitchen ERP
 

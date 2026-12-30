@@ -31,6 +31,9 @@ jobs:
       - name: Report which denylist tier is running
         run: python -m tools.denylist --status
 
+      - name: Test the tools
+        run: python -m unittest -q
+
       - name: Parse every recipe
         run: python -m tools.check_recipes
 
