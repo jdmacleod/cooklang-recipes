@@ -113,7 +113,7 @@ environment rather than yours.
 Ask Claude Code in this repository: name a dish, paste a link, or point it at a
 clipped file. The [`add-recipes`](.claude/skills/add-recipes/SKILL.md) skill
 writes the recipe in this repository's own words, checks it and opens a pull
-request.
+request. `tools/fetch_source.py` reads the page, once, and says what it is.
 
 For a page that needs you signed in, or that refuses automated reading, clip it
 with the [Recipe Clipper](https://github.com/cook-md/recipe-clipper) browser

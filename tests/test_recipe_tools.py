@@ -3,6 +3,7 @@
 import unittest
 
 from tools.compare_source import amounts, compare
+from tools.fetch_source import marked_text, recipe_text
 from tools.find_similar import Known, similar
 
 SOURCE = """Harbour oat loaf
@@ -99,6 +100,34 @@ class FindSimilar(unittest.TestCase):
     def test_a_link_finds_the_recipe_that_credits_it(self):
         found = similar("https://example.com/banana-bread?utm=x", self.known)
         self.assertEqual(found, self.known[:1])
+
+
+class FetchSource(unittest.TestCase):
+    url = "https://example.com/oat-loaf/"
+
+    def test_page_data_becomes_a_source_the_check_reads(self):
+        page = """<script type="application/ld+json">{"@graph": [{"@type": ["Recipe"],
+        "name": "Harbour oat loaf", "author": {"name": "A. Cook"}, "recipeYield": ["1", "1 loaf"],
+        "recipeIngredient": ["1 1/2 cups (180 g) oat flour", "2 eggs", "&frac12; teaspoon salt",
+        "200 g sugar"], "recipeInstructions": [{"@type": "HowToSection", "name": "Loaf",
+        "itemListElement": [{"text": "<p>Heat to 350°F.</p>"},
+        {"text": "Bake for 40 to 45 minutes."}]}]}]}</script>"""
+        text = recipe_text(page, self.url)
+        self.assertIn("Author: A. Cook\nLink: https://example.com/oat-loaf/\nYield: 1 loaf", text)
+        self.assertIn("Loaf:\nHeat to 350°F.\nBake for", text)
+        self.assertEqual(check(source=text), [])
+
+    def test_marked_ingredients_are_read_once_when_there_is_no_page_data(self):
+        items = "".join(
+            f'<li class="x p-ingredient ingredient">{i}</li>' for i in ("2 eggs", "200 <b>g</b> sugar")
+        )
+        page = f"<title>Oat loaf</title><ul>{items}</ul><p>Beat well.</p><ul>{items}</ul>"
+        self.assertIsNone(recipe_text(page, self.url))
+        text = marked_text(page, self.url)
+        self.assertIn("Ingredients\n2 eggs\n200 g sugar\n\nInstructions\nBeat well.", text)
+
+    def test_a_page_with_no_recipe_gives_nothing(self):
+        self.assertIsNone(marked_text("<p>Subscribe to read.</p>", self.url))
 
 
 if __name__ == "__main__":

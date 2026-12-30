@@ -39,8 +39,10 @@ Keep each source as text in `../cooklang-recipes-inbox/` (create it), one file a
 recipe, named like the recipe. It is never committed, and never goes in
 `private/`, which Kitchen ERP indexes.
 
-1. **A link:** fetch the page once. Save the ingredient list under a line that
-   says `Ingredients`, and the method under `Instructions`.
+1. **A link:** `python3 -m tools.fetch_source LINK NAME`. It reads the page once
+   and saves the ingredient lines and steps exactly as published. When it says to
+   trim, open the file and cut what follows the method. Use it rather than a web
+   page reader, which can reword what it reads and make the wording check useless.
 2. **The site refuses, or the page is behind a sign-in:** stop there. Don't retry
    or work around it. Ask the person to open the page and clip it with the Recipe
    Clipper extension, then move the `.cook` file from Downloads to the inbox.
@@ -73,10 +75,8 @@ python3 -m tools.compare_source recipes/PATH.cook ../cooklang-recipes-inbox/NAME
 make check
 ```
 
-Fix what they find in the recipe. Never edit the source file to make a check
-pass. Two limits to say out loud when they apply: if the fetched text was
-summarised, the wording check proves little; and neither check knows whether the
-dish works.
+Fix what they find in the recipe. Never edit an amount or a sentence in the
+source file to make a check pass. Neither check knows whether the dish works.
 
 With a Kitchen ERP checkout beside this one, look at ingredient names from its
 `backend/`: `uv run kerp recipes lint --path WORKTREE/recipes`. Use its suggested
