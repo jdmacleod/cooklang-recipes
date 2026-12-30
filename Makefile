@@ -35,7 +35,28 @@ check-denylist:  ## Verify the committed digests and the salt agree
 denylist:  ## Regenerate tools/denylist.hashes from tools/denylist.txt
 	$(PY) -m tools.denylist --write
 
+compare:  ## Compare a rewrite with its source: make compare RECIPE=… SOURCE=…
+	$(PY) -m tools.compare_source "$(RECIPE)" "$(SOURCE)"
+
+test:  ## Test the tools
+	$(PY) -m unittest -q
+
+EDITOR_CONFIG ?= $(HOME)/.config/cooklang-recipes
+export EDITOR_CONFIG
+
+editor-user:  ## Add someone who may edit in the browser: make editor-user NAME=you
+	@test -n "$(NAME)" || { echo "usage: make editor-user NAME=you"; exit 1; }
+	@mkdir -p "$(EDITOR_CONFIG)" && chmod 700 "$(EDITOR_CONFIG)"
+	docker compose run --rm editor cook server user add "$(NAME)" --role editor
+
+editor-up:  ## Start the browser editor on port 9080
+	docker compose up -d editor
+
+editor-down:  ## Stop the browser editor
+	docker compose down
+
 check:  ## Everything CI runs
+	$(PY) -m unittest -q
 	$(PY) -m tools.denylist --self-test
 	$(PY) -m tools.check_recipes
 	$(PY) -m tools.check_images

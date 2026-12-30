@@ -56,6 +56,9 @@ tools/denylist.salt
 *.mxp
 *.mx2
 
+# The browser editor's shopping list (compose.yaml)
+.shopping-list
+
 # Ordinary noise
 __pycache__/
 *.py[cod]

@@ -1,0 +1,28 @@
+# The recipe editor for a browser or a phone: `make editor-user NAME=you`, then
+# `make editor-up`. See "Editing" in README.md.
+#
+# Only recipes/ is mounted, never the repository root: the server hands its folder's
+# files to anyone who can reach it, and the root holds .git, private/ and the plain
+# list of names. The users file lives outside the repository for the same reason.
+name: cooklang-recipes
+services:
+  editor:
+    # v0.44.0, pinned by digest: it can write to these files.
+    image: ghcr.io/cooklang/cookcli@sha256:67b8a4142efc5f75c9752d2484e1d01365042b026d388fefc008348d32886783
+    # Without a users file the server lets anyone change recipes, so it doesn't start.
+    command:
+      - sh
+      - -c
+      - |
+        [ -s /config/users.toml ] || { echo "No users yet: run make editor-user NAME=you"; exit 1; }
+        exec cook server /recipes --host --recipes-only
+    environment:
+      COOK_CONFIG_DIR: /config
+    volumes:
+      - ./recipes:/recipes
+      - ${EDITOR_CONFIG:-~/.config/cooklang-recipes}:/config
+    ports:
+      - "${EDITOR_PORT:-9080}:9080"
+    restart: on-failure:3
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]

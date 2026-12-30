@@ -72,6 +72,11 @@ lunar new year
 passover
 thanksgiving
 
+# A year's most popular recipes, from the lists publishers print in December
+top-2024
+top-2025
+top-2026
+
 # Cocktails: the base spirit or style
 cocktail
 amaretto
