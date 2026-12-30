@@ -78,7 +78,7 @@ _AMOUNT = re.compile(
 _LONG = re.compile(r"\b(\d+) (?:hours?|hr)(?:,? and|,)? (\d+) min(?:ute)?s?\b", re.IGNORECASE)
 # "6 hours, or up to 8" and "4 hours, or preferably 8": the second number shares the unit.
 _LATER = re.compile(
-    rf"({_NUMBER}) ({_NAMES}),? or (?:up to|preferably) ({_NUMBER})(?![\w/])(?!\s*(?:{_NAMES})\b)",
+    rf"({_NUMBER}) ({_NAMES}),? or (?:up to|preferably) ({_NUMBER})(?=\s*(?:[.;,)]|$))",
     re.IGNORECASE,
 )
 _CHANGED = re.compile(r"^\s*--\s*changed:(?P<what>.*)$", re.IGNORECASE | re.MULTILINE)
