@@ -71,11 +71,16 @@ _unit("celsius", "1", "°c", "degrees c", "degrees celsius", "c")
 _NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
 _NAMES = "|".join(sorted(map(re.escape, _UNITS), key=len, reverse=True))
 _AMOUNT = re.compile(
-    rf"(?<![\w/.])(?P<low>{_NUMBER})(?:-?\s*(?:-|–|to|or)\s*(?P<high>{_NUMBER}))?"
-    rf"[\s-]*(?:more\s+)?(?P<unit>{_NAMES})?(?![\w/])",
+    rf"(?<![\w.])(?<!\d/)(?P<low>{_NUMBER})(?:-?\s*(?:-|–|to|or)\s*(?P<high>{_NUMBER}))?"
+    rf"[\s-]*(?:more\s+)?(?P<unit>{_NAMES})?(?!\w)",
     re.IGNORECASE,
 )
 _LONG = re.compile(r"\b(\d+) (?:hours?|hr)(?:,? and|,)? (\d+) min(?:ute)?s?\b", re.IGNORECASE)
+# "6 hours, or up to 8" and "4 hours, or preferably 8": the second number shares the unit.
+_LATER = re.compile(
+    rf"({_NUMBER}) ({_NAMES}),? or (?:up to|preferably) ({_NUMBER})(?=\s*(?:[.;,)]|$))",
+    re.IGNORECASE,
+)
 _CHANGED = re.compile(r"^\s*--\s*changed:(?P<what>.*)$", re.IGNORECASE | re.MULTILINE)
 _COMMENT = re.compile(r"--.*$|\[-.*?-\]", re.MULTILINE)
 _WORD = re.compile(r"[a-z]+(?:'[a-z]+)?|\d+")
@@ -134,6 +139,7 @@ def _plain(text: str) -> str:
     for sign, written in _VULGAR.items():
         text = re.sub(rf"(?<=\d)\s*{sign}", f" {written}", text).replace(sign, written)
     text = text.replace("⁄", "/").replace("’", "'").replace("˚", "°").replace("\xad", "")
+    text = _LATER.sub(r"\1 to \3 \2", text)
     return _LONG.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} minutes", text)
 
 
@@ -142,6 +148,8 @@ def amounts(text: str) -> list[Amount]:
     out: list[Amount] = []
     for m in _AMOUNT.finditer(_plain(text)):
         dimension, factor = _UNITS.get((m["unit"] or "").lower(), ("count", Fraction(1)))
+        if (m["unit"] or "").lower() == "degrees" and _number(m["low"]) <= 90:
+            continue  # a quarter turn, not a temperature
         for end in (m["low"], m["high"]):
             if end and not re.search(r"/0+$", end):
                 out.append(Amount(dimension, _number(end) * factor, m[0].strip()))
