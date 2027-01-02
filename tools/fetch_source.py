@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import argparse
 import html
+import http.client
 import json
 import re
 import sys
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -68,7 +68,12 @@ def _steps(node: object) -> list[str]:
 
 def recipe_text(page: str, url: str) -> str | None:
     """The page's recipe as text for compare_source, or None when it describes none."""
-    for block in _SCRIPT.findall(page):
+    return blocks_text(_SCRIPT.findall(page), url)
+
+
+def blocks_text(blocks: list[str], url: str) -> str | None:
+    """The same, from the page's structured-data blocks alone."""
+    for block in blocks:
         try:
             data = json.loads(block, strict=False)
         except ValueError:
@@ -122,6 +127,25 @@ def marked_text(page: str, url: str) -> str | None:
     return "\n".join([*head, "", "Ingredients", *lines, "", "Instructions", *after, ""])
 
 
+class FetchError(Exception):
+    """Why a page gave no recipe, in words for a person."""
+
+
+def fetch(url: str) -> tuple[str, bool]:
+    """The recipe on a page, read once, and whether text after the method needs trimming."""
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as reply:
+            page = reply.read(LIMIT).decode(reply.headers.get_content_charset() or "utf-8", "replace")
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        raise FetchError(f"{url}: {error}. Don't retry: clip the page instead.") from error
+    if text := recipe_text(page, url):
+        return text, False
+    if text := marked_text(page, url):
+        return text, True
+    raise FetchError(f"{url}: found no complete recipe on the page; clip it.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("url")
@@ -129,23 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.url.startswith("https://") or not re.fullmatch(r"[a-z0-9-]+", args.name):
         parser.error("give an https link and a kebab-case name")
-    request = urllib.request.Request(args.url, headers={"User-Agent": AGENT})
     try:
-        with urllib.request.urlopen(request, timeout=30) as reply:
-            page = reply.read(LIMIT).decode(reply.headers.get_content_charset() or "utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError) as error:
-        print(f"{args.url}: {error}. Don't retry: clip the page instead.", file=sys.stderr)
-        return 1
-    text, trim = recipe_text(page, args.url), ""
-    if text is None:
-        text, trim = marked_text(page, args.url), " (trim what follows the method)"
-    if text is None:
-        print(f"{args.url}: found no complete recipe on the page; clip it.", file=sys.stderr)
+        text, trim = fetch(args.url)
+    except FetchError as error:
+        print(error, file=sys.stderr)
         return 1
     INBOX.mkdir(exist_ok=True)
     out = INBOX / f"{args.name}.txt"
     out.write_text(text, encoding="utf-8")
-    print(f"saved ../{INBOX.name}/{out.name}{trim}")
+    print(f"saved ../{INBOX.name}/{out.name}{' (trim what follows the method)' if trim else ''}")
     return 0
 
 
