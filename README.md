@@ -115,16 +115,38 @@ clipped file. The [`add-recipes`](.claude/skills/add-recipes/SKILL.md) skill
 writes the recipe in this repository's own words, checks it and opens a pull
 request. `tools/fetch_source.py` reads the page, once, and says what it is.
 
-For a page that needs you signed in, or that refuses automated reading, clip it
-with the [Recipe Clipper](https://github.com/cook-md/recipe-clipper) browser
-extension. It converts the page at cook.md and saves a `.cook` file to your
-Downloads folder. That file is the publisher's wording, so it goes in
-`../cooklang-recipes-inbox/` and is never committed. Don't put it in `private/`:
-Kitchen ERP indexes that folder.
+For a page that needs you signed in, or that refuses automated reading, use the
+clipper below. Don't put a page's own text in `private/`: Kitchen ERP indexes
+that folder.
 
 `make compare RECIPE=… SOURCE=…` checks a rewrite against its source. It fails
 on eight or more words in a row from the source, and on any amount, time or
 temperature that differs without a `-- changed:` line saying so.
+
+## Clipping a recipe
+
+```bash
+make clipper-up   # then open http://127.0.0.1:9081
+```
+
+Drag **Clip recipe** to your bookmarks bar and click it on a recipe's page, or
+give a link, or paste the text. Claude writes a draft in new words, and the page
+shows it beside the original with what the checks found: copied wording, amounts
+that differ, a recipe you may already have, and new ingredient names. Edit it,
+then accept or discard it.
+
+Accepting commits the recipe on a branch in `../cooklang-recipes-clipped/`, never
+in this checkout. Send everything you have accepted to GitHub with:
+
+```bash
+make recipes-pr
+```
+
+Clips wait in `../cooklang-recipes-inbox/clips/`, which is never committed, and
+carry on after a restart. The recipe's text goes to Claude under your own
+`claude` login, with every tool off; nothing else leaves this computer. Another
+model can be named with `RECIPES_CLAUDE_MODEL`, and another port with
+`CLIPPER_PORT`. A page behind a paywall works only when you can see its steps.
 
 ## Editing
 

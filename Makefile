@@ -41,6 +41,12 @@ compare:  ## Compare a rewrite with its source: make compare RECIPE=â€¦ SOURCE=â
 test:  ## Test the tools
 	$(PY) -m unittest -q
 
+clipper-up:  ## Clip and review recipes in the browser on port 9081
+	$(PY) -m tools.clipper.server
+
+recipes-pr:  ## Open one pull request for the recipes accepted in the clipper
+	$(PY) -m tools.clipper.accept
+
 EDITOR_CONFIG ?= $(HOME)/.config/cooklang-recipes
 export EDITOR_CONFIG
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe clipper</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/bookmark.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<aside>
+  <h1>Recipe clipper</h1>
+  <button id="new" type="button">Add a recipe</button>
+  <nav aria-label="Recipes"><ul id="list"></ul></nav>
+  <label class="check"><input type="checkbox" id="done"> Show finished</label>
+</aside>
+<main>
+  <p id="notice" role="status" hidden></p>
+
+  <section id="add">
+    <h2>Add a recipe</h2>
+    <p>Drag this to your bookmarks bar, then click it on a recipe page:
+      <a id="bookmark" class="bookmark" href="#">Clip recipe</a></p>
+    <p class="hint">On a page with more than one recipe, select the one you want first.</p>
+    <form id="form">
+      <label for="url">Or give a link</label>
+      <input id="url" type="url" placeholder="https://" autocomplete="off">
+      <label for="text">Or paste the recipe</label>
+      <p class="hint">Title first, then “Ingredients” and “Instructions”, each on its own line. Add the link above so the page is credited.</p>
+      <textarea id="text" rows="12"></textarea>
+      <button type="submit" class="primary">Write a draft</button>
+      <p class="hint">The recipe text goes to Claude, which writes the draft. It usually takes under a minute.</p>
+    </form>
+  </section>
+
+  <section id="clip" hidden>
+    <header>
+      <h2 id="title"></h2>
+      <p><a id="link" target="_blank" rel="noreferrer noopener"></a> <span id="state"></span></p>
+    </header>
+    <div id="findings"></div>
+    <div class="sides">
+      <div>
+        <label for="source">What the page says</label>
+        <textarea id="source" spellcheck="false"></textarea>
+      </div>
+      <div id="draft-side">
+        <label for="draft">The recipe</label>
+        <textarea id="draft" spellcheck="true"></textarea>
+        <div class="place">
+          <div><label for="folder">Folder</label><select id="folder"></select></div>
+          <div><label for="slug">File name</label><input id="slug" autocomplete="off"></div>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="accept" type="button" class="primary">Accept</button>
+      <button id="discard" type="button">Discard</button>
+    </div>
+    <div class="again">
+      <label for="note">Ask for something different (optional)</label>
+      <input id="note" autocomplete="off" placeholder="Use the slow cooker version">
+      <button id="again" type="button">Write it again</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>
