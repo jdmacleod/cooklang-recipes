@@ -134,6 +134,17 @@ class Drafts(unittest.TestCase):
         self.assertTrue(any("65" in p for p in found["problems"]))
         self.assertTrue(any("nowhere" in p for p in found["problems"]))
 
+    def test_an_amount_kitchen_erp_cannot_read_is_a_problem(self):
+        made = self.write({"body": BODY.replace("180%g", "180 g").replace("40%minutes", "40 minutes")}, {})
+        self.assertIn("needs a % between amount and unit: '@oat flour{180 g}'", self.asked[1])
+        self.assertIn("'~{40 minutes}'", self.asked[1])
+        self.assertEqual(draft.problems(made.text, SOURCE), [])
+
+    def test_ingredients_left_as_plain_words_are_a_problem(self):
+        plain = "Heat the oven to 350°F.\n\nBeat 180 g oat flour, 2 eggs and 200 g sugar.\n\nBake ~{40%minutes} to 45 minutes."
+        self.write({"body": plain}, {})
+        self.assertIn("only 0 of about 3 ingredients", self.asked[1])
+
     def test_copied_wording_is_a_problem(self):
         copied = BODY + "\n\nWhisk everything until the batter falls from the spoon."
         made = self.write({"body": copied}, {})

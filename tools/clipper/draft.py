@@ -25,7 +25,7 @@ from tools.check_recipes import (
 )
 from tools.clipper.claude import ask
 from tools.clipper.page import Source
-from tools.compare_source import compare
+from tools.compare_source import compare, read_cook, read_plain
 from tools.find_similar import Known, load, similar
 
 REPAIRS = 2
@@ -151,6 +151,16 @@ def render(answer: dict, source: Source) -> Draft:
     return Draft("\n".join([*lines, body, ""]), _line(answer.get("folder")), slug[:80], unsure)
 
 
+def _unmarked(text: str, source: Source) -> list[str]:
+    """Ingredients written as plain words have no cost and reach no shopping list. An
+    amount said in passing satisfies compare_source, so they are counted here."""
+    listed = len(read_plain(source.text).ingredients)
+    marked = len(read_cook(text).ingredients)
+    if marked * 2 >= listed:
+        return []
+    return [f"only {marked} of about {listed} ingredients with an amount are marked with @"]
+
+
 def problems(text: str, source: Source) -> list[str]:
     """Everything that stops a draft being accepted."""
     lines, start, bad = split_front_matter(text, "")
@@ -165,6 +175,7 @@ def problems(text: str, source: Source) -> list[str]:
         out.append("the recipe has no steps")
     if source.url and source.url not in str(data.get("source", "")):
         out.append(f"source doesn't name the page it came from: {source.url}")
+    out += _unmarked(text, source)
     return list(dict.fromkeys(out + compare(text, source.text, source_is_cook=False)))
 
 
