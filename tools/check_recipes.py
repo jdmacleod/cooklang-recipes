@@ -67,6 +67,8 @@ FRONT_MATTER_FENCE = "---"
 INGREDIENT = re.compile(r"@(?P<name>[^@#~{}]*?)\{(?P<body>[^{}]*)\}|@(?P<bare>[\w'-]+)")
 COOKWARE = re.compile(r"#(?P<name>[^@#~{}]*?)\{(?P<body>[^{}]*)\}|#(?P<bare>[\w'-]+)")
 TIMER = re.compile(r"~(?P<name>[^@#~{}]*?)\{(?P<body>[^{}]*)\}")
+# "{3 tbsp}": without the % the whole of it is read as a word, and has no amount.
+NO_PERCENT = re.compile(r"^\s*[\d¼½¾⅓⅔⅛⅜⅝⅞][^%]*[A-Za-z]")
 QUANTITY = re.compile(r"^\s*(?P<amount>[^%]*?)\s*(?:%\s*(?P<unit>.+?)\s*)?$")
 
 
@@ -248,6 +250,10 @@ def check_body(body: str, path: str, offset: int) -> list[Problem]:
                 if q is None or not (q.group("amount") or "").strip():
                     problems.append(
                         Problem(path, n, f"{kind} quantity has no amount: {m.group(0)!r}")
+                    )
+                elif NO_PERCENT.match(body_text) and "%" not in body_text:
+                    problems.append(
+                        Problem(path, n, f"{kind} needs a % between amount and unit: {m.group(0)!r}")
                     )
                 elif "%" in body_text and not (q.group("unit") or "").strip():
                     problems.append(
